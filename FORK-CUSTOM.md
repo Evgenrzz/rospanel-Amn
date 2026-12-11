@@ -2,7 +2,7 @@
 
 Этот файл — список всего, чем форк `Evgenrzz/rospanel-Amn` отличается от upstream
 `AppsGanin/rospanel`, и чек-лист переноса при merge новой версии upstream.
-Актуальный срез форка: `git diff v5.18.0..HEAD`; выпущенная версия 5.18.1, ветка разработки `fork-5.18.0`, публикация в `fork/main`.
+Актуальный срез форка: `git diff v5.20.0..HEAD`; выпущенная версия 5.20.1, ветка разработки `fork-5.20.0`, публикация в `fork/main`.
 После каждого нового merge дополняй разделы и обновляй команду среза.
 
 Правила работы агента, сводный реестр путей и журнал работ — в `AGENTS.md`.
@@ -194,3 +194,42 @@
 - Ассет v5.17.1 amd64 48 402 594 B, `sha256sum -c SHA256SUMS --ignore-missing` = OK; гейты в бинарнике `tonari-grep=33`, repo=2, trusttunnel-in=2, wp-login.php=8.
 - Итог: `rospanel 5.17.1`, active; миграции молча (0143/0144 применены, ошибок нет); Xray 26.11.9 (пин не менялся); в логе видна новая фича 5.16.0 — `conntrack: sized for a proxy max=250560 was=65536 tcp_established_timeout=86400 was_timeout=432000`; `reconcile users=61`; :80/:443/:8080/:8444 слушают; публичные `amn.amanesia.vip/status` и `/` = 200.
 - **Ноды НЕ обновлялись** (вне этой команды): стоят 5.14.1, `serves_trusttunnel=0`, `auto_update_cron=''`/`auto_update_nodes=0` не менялись. Конвергенция нод на 5.17.1 — отдельная задача (нужны root-пароли каждой либо штатная кнопка «Обновить»/временный cron). При конвергенции учесть MTU 1280 (пересоздание AWG/WG/Throne-конфигов → переподключение клиентов).
+
+## 14. Выключенная Hysteria2 не создаёт слушателя (17.11.2026) — **ПЕРЕНОСИТЬ ПРИ MERGE**
+
+### Причина
+Аудит ноды 193.107.210.229 (17.11.2026): при `hysteria_enabled: false` в config.json оставался inbound `hysteria-in` и Xray держал **открытый UDP 443** — «QUIC на 443 без легитимного сервиса за ним» есть публичный скан-фингерпринт (node-protect/manual32 блок 4 даёт за это красную строку). Upstream-философия (generate.go, комментарий «A disabled protocol keeps its inbound») — слушатель с пустым списком клиентов. Для Hysteria2 это хуже нуля: аутентифицироваться некому, а порт палится.
+
+### Правки
+- `internal/xray/generate.go` — `inbounds := []Inbound{apiInbound, vless}` + `hysteria` добавляется только при `set.HysteriaEnabled`. Комментарий над `protocolClients` дополнен: Hysteria2 — исключение из правила «пустой inbound».
+- `internal/xray/hysteria_live_test.go` — `TestHysteriaInboundsIncludesTheDisabledBuiltinLane` перевернут в `TestHysteriaInboundsExcludesTheDisabledBuiltinLane` (выключенный лейн → 0 QUIC-inbound'ов).
+
+### Безопасность (проверено)
+- `HysteriaInbounds`/`SyncHysteria` берут инбаунды из конфига — отсутствие = «синхронизировать нечего» (тест `SyncHysteriaLeavesAnInboundTheProcessLacks` уже толерантен).
+- `UserInbounds` (adu) Hysteria не отдаёт и раньше; hop/hostfw/probe на ноде под `if !HysteriaEnabled`; split-слоты строятся по факту инбаунда.
+- Включение Hysteria обратно генерирует инбаунд без изменений к прежнему виду.
+
+### Перенос
+Перенесён в порт 5.18.1 (18.11.2026) и сверен заново при порте 5.20.1: **upstream вплоть до v5.20.0 по-прежнему всегда добавляет встроенный inbound**, так что фикс остаётся нашей дельтой, а не дубликатом. После merge 5.20.0 гейт проверен grep'ом: `internal/xray/generate.go` строки 233–236 (`if set.HysteriaEnabled { inbounds = append(inbounds, hysteria) }`), тест `TestHysteriaInboundsExcludesTheDisabledBuiltinLane` зелёный.
+
+### Эффект по флоту
+После деплоя на мастер и sync нод: у нод с выключенной Hysteria скелет конфига меняется (инбаунд исчезает) → Xray перезапустится один раз. UDP 443 на таких нодах перестанет слушаться локально — красная строка node-protect уйдёт.
+
+### Чек-лист merge (§8)
+- [ ] `internal/xray/generate.go` — гейт `if set.HysteriaEnabled` у append hysteria (не потерять при merge upstream).
+- [ ] `internal/xray/hysteria_live_test.go` — `TestHysteriaInboundsExcludesTheDisabledBuiltinLane`.
+
+## 15. Порт на upstream v5.20.0 → наш релиз 5.20.1 (11.12.2026, ветка `fork-5.20.0`)
+- **Номер — 5.20.1.** Тег `v5.20.0` занят upstream-объектом (`6f3979d`), патч-цифра выше мастера (5.18.1) и не занята upstream'ом. Тот же случай, что 5.15.0→5.15.1 (§12) и 5.17.0→5.17.1 (§13).
+- **Стоит знать про наш прошлый тег:** `v5.18.1` в этом репо = коммит форка (`5e8dc5e`), а upstream позже выпустил **свой** `v5.18.1` (`47c40ad`) — имена столкнулись. `git fetch upstream --tags` на нём молча пишет `would clobber` и берёт всё остальное; upstream-объект доступен как `upstream/main`/`47c40ad`. Ничего не переименовываем и не удаляем: релиз форка `v5.18.1` живёт в `fork` и на нём висят ассеты, с которых качаются ноды.
+- **Merge: `git merge --no-ff v5.20.0` дал ровно 3 конфликта** — `internal/version/version.go`, `.release-please-manifest.json`, `docs/openapi.json`; во всех трёх различалась только строка номера, резолвлены в 5.20.1. Совпало с симуляцией `git merge-tree --write-tree` (read-only), сделанной до реального merge. Merge-коммит `a3b5108`.
+- **Пересечение нашей дельты с upstream — 13 файлов из 79, и все механика:** номер (`version.go`, манифест), `docs/openapi.json`, 5 README, 5 `web/src/i18n/*.ts`. Ни одна содержательная дельта не пересеклась: `internal/decoy/**`, `tools/decoycheck`, `internal/xray/generate.go`, `internal/payments/**`, `internal/updater/updater.go`, `install.sh`, `fork-release.yml`, `subpage/`, `subproxy/` upstream в этом диапазоне не трогал. Проверено grep'ом после merge: `persona.go` = 1253 строки, tonari-шаблон и case в `GeneralSettings.tsx`, `ReturnURLKey` (2) + `sanitizeReturnURL` (4), `Repo` в updater (1) и `install.sh` (2), hysteria-гейт §14, `fork-release.yml`.
+- **`docs/openapi.json`:** дельта форка к upstream-снапшоту = ровно строка `info.version` (14 186 строк, diff только `5.20.0`→`5.20.1`) — своих маршрутов форк не добавляет, поэтому ручная резолвка безопасна. `go generate ./internal/server` на Windows НЕ запускается (`tools/openapi` транзитивно тянет linux-only `internal/sysstat`), authoritative гейт = `TestDocsOpenAPIIsCurrent` в Linux CI.
+- **Что принёс upstream (диапазон 5.18.1…5.20.0, 20 коммитов, 76 файлов, +3449/−413):**
+  - 5.18.1 — `2d9bea0` дефолтный пароль первого запуска печатается литералом (был экранирован/не читаем), `f89788c` ссылки UDP-over-TCP и TrustTunnel для Shadowrocket, `0afc949` из README убраны чужие реферальные ссылки (остались VDSina, Aeza, NetGrid).
+  - 5.19.0 — `911b57b` **AmneziaWG 3.1 для Shadowrocket**: у клиента со Shadowrocket-UA в подписке теперь отдельная форма `wg://` (ключи и адрес query-параметрами, обфускация одним URL-encoded JSON `obfs=amneziawg&obfsParam=…`); `fd169c0` заметка оператора на карточке сервера (миграция `0151_server_note.sql`: `nodes.note`, `settings.master_note`, панельная, на ноду не уезжает); `e0f5672` поле «своё значение» в строке настроек больше не прячется.
+  - 5.19.1 — `7115b2b` amneziawg-go v3.1.20261116.
+  - 5.20.0 — `638c4fa` **учёт клиентов и минут по протоколам**: `internal/model/subclient.go` (разбор того, каким приложением забрали подписку), `internal/store/{usage.go}` + миграции `0152_client_usage.sql` (`sub_clients`, `user_lane_daily`) и `0153_sub_client_ip.sql` (`sub_clients.ip`), `internal/core/manager_usage.go`, `internal/server/panel_usage.go`, `internal/nodeagent/userlanes.go` (нода считает минуты активности по каждому лейну и отдаёт их в sync; байт-счётчик у Xray один на пользователя на всех лейнах, поэтому метрика — именно минуты), UI `web/src/UserUsage.tsx` + `ClientShares.tsx`; `37938d9` фильтры пользователей по нескольким статусам/тегам/группам и сортировка по колонке; `bbe5753` таблица адресов называет платформу и хранит User-Agent; `be64436` mieru 3.40.0; `943906b` bump зависимостей (x/crypto 0.59, x/net 0.63, sqlite 1.63, pion 3.1.16).
+- **Миграции:** форк своих миграций не добавлял; пришли `0151`–`0153` от upstream, golden `internal/store/testdata/migrations.sha256` приехал обновлённым целиком (после нормализации CRLF в рабочем дереве `TestMigrationsAreAppendOnly` зелёный — §8 шаг 5).
+- **Смысловые последствия для флота:** (а) `nodeagent/userlanes.go` — новая логика НА НОДЕ, минуты по лейнам поедут только после обновления нод, до этого панель просто не получает этих строк; (б) форма AWG-ссылки для Shadowrocket меняется → у таких клиентов конфиг перегенерируется; (в) наша кастомная страница `subpage/index-redesign.html` (её раздаёт `subproxy`, upstream её не знает) ни новых фильтров, ни AWG-3.1-формы не получает автоматически — серверная часть у неё общая, `api/view` тот же.
+- **Гейты 11.12.2026 (Windows-кросс):** `GOOS=linux go vet ./...` = 0; `go test ./internal/payments/ ./internal/sub/ ./internal/decoy/ ./internal/http80/ ./internal/link/ .` — зелёные, кроме `TestThemeDataReference` (тот же ложный CRLF-провал: после `-update-theme-ref` diff пуст при `--ignore-cr-at-eol`); `go test ./internal/store/ -run TestMigrationsAreAppendOnly` зелёный после нормализации CRLF; `go test ./internal/xray/ -run 'HysteriaInbounds|…'` — все `TestHysteriaInbounds*` зелёные, live/supervisor-падения = «no xray binary in PATH» (§8 шаг 5); `decoycheck` 271/0; `web: npm run build` ok (index 1 798 КБ → gzip 509 КБ); `subproxy`: gofmt/vet/test зелёные; `CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" ./cmd/rospanel/` = 0, 48 218 272 Б, в бинарнике `tonari-no-totoro`×33 / `Evgenrzz/rospanel-Amn`×2 / `trusttunnel-in`×2 / `wp-login`×21 / `hwid_limit`×43 / версия 5.20.1. `go.sum` НЕ меняли (совпадает с upstream, 104 строки; `go mod download all` дописывает полный граф — откатить).
