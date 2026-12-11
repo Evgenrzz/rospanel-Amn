@@ -49,10 +49,7 @@
 
 [VDSina](https://www.vdsina.com/?partner=nmzki7z7tu) ·
 [Aeza](https://aeza.net/?ref=375522) ·
-[NetGrid](https://netgrid.host/ru?from=3491) ·
-[Serv.host](https://serv.host/?from=36809) ·
-[u1Host](https://u1host.com/?from=7702) ·
-[Waicore](https://waicore.net/?from=35607)
+[NetGrid](https://netgrid.host/ru?from=3491)
 
 感谢每一位通过这些链接注册的朋友 🙏
 
@@ -236,7 +233,7 @@ DPI 设备无需看到握手即可匹配——同时为全部四种消息类型�
 **NaiveProxy** 是位于 VLESS-TCP-TLS 端口上的内置通道：使用 Chrome 网络栈的客户端，由 :443 后的伪装站点
 以同一张证书提供服务。路由、流量统计、限制和断开与其他通道一致。登录名为 `u<id>`，密码为用户的 UUID。
 当证书受信任时（域名或 Let's Encrypt IP 证书），订阅会将其下发给支持导入的客户端——Shadowrocket（作为 `http2://`）、
-v2rayN、Karing、Throne、Exclave。
+v2rayN、Karing、Throne、Exclave。Shadowrocket 和 Throne 还会通过它传输 UDP（UDP over TCP），因此通话可用。
 
 **mieru** 是一条使用独立 TCP 端口的内置通道，端口自动选择。登录名为 `u<id>`，
 密码为用户的 UUID；路由、流量统计、限制和断开与其他通道一致。订阅会将其下发给支持导入的客户端——
@@ -252,7 +249,7 @@ Throne、Exclave、Karing 和 NekoBox。
 
 **TrustTunnel**（AdGuard 的协议）是位于 VLESS-TCP-TLS 端口上、基于 HTTP/2 的内置通道，与其共用证书和伪装站点：
 支持 TCP 和 UDP，登录名为 `tt-u<id>`，密码为用户的 UUID。需要拥有受信任证书的域名：应用无法通过 IP 连接。
-其应用（iOS、Android、macOS 版 TrustTunnel 及 CLI 客户端）从订阅页面导入 `tt://` 链接；Throne（1.2.0 起；Android 版 2.0.0 起）、Exclave（0.17.19 起）、LxBox（2.25.19 起）和 NyameBox（5.11.28 起）在订阅中获取该链接，1.19.21 起的 mihomo 内核在 Clash 配置中获取（ClashMetaForAndroid 2.11.24+、FlClash 0.8.93+、Clash Verge Rev 2.4.7+、Clash Party 1.9.3+、FlClashX、ClashMi）。
+其应用（iOS、Android、macOS 版 TrustTunnel 及 CLI 客户端）从订阅页面导入 `tt://` 链接；Throne（1.2.0 起；Android 版 2.0.0 起）、Exclave（0.17.19 起）、LxBox（2.25.19 起）、Shadowrocket 和 NyameBox（5.11.28 起）在订阅中获取该链接，1.19.21 起的 mihomo 内核在 Clash 配置中获取（ClashMetaForAndroid 2.11.24+、FlClash 0.8.93+、Clash Verge Rev 2.4.7+、Clash Party 1.9.3+、FlClashX、ClashMi）。
 
 **MTProto（Telegram 代理）** 是一条使用独立
 TCP端口的内置通道，端口自动选择，默认开启：Telegram 本身通过服务器连接，无需 VPN 应用。采用
@@ -298,6 +295,8 @@ Marzban 导出，以及本面板自己的导出总是包含），因此把域名
 只需一次 Xray 重载。仪表盘实时显示 CPU / 内存 / swap / 磁盘和 VPN 流量。**连接地图**展示客户端的连接来源——
 按**国家**（使用 Xray 路由所用的同一个 geoip 数据库）和按**网络运营商 / ASN**（使用面板自行下载的免费
 iptoasn 表）统计不同的源 IP；不依赖任何外部服务。
+
+**客户端与协议**。用户卡片里的设备是按连接来源地址列出的，每个地址下面列出从这个地址更新过订阅的应用（名称、版本、平台、设备型号、更新时间），因此能看出地址背后是谁，无论 HWID 绑定是否开启；地址已从连接列表中消失的应用单独成组。卡片同时显示图表时段内用户在每个协议上的活跃时长：Xray 按用户而非按协议统计字节，因此以时间为度量。统计页显示该时段内更新过订阅的用户所用的应用和平台。
 
 **设备限制**。每个用户有两个限制，在用户卡片和套餐中分别设置：**按 IP** 和**按 HWID**。
 每个都可以是*默认*（*设置 → 订阅*中的面板全局值）、*不限*或一个数字。在套餐中加购的设备会同时加到两者上。

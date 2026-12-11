@@ -1,5 +1,46 @@
 # Changelog
 
+## [5.20.0](https://github.com/AppsGanin/rospanel/compare/v5.19.1...v5.20.0) (2026-11-27)
+
+
+### Features
+
+* **sub:** the apps a subscription is fetched with, and the minutes spent on each protocol ([638c4fa](https://github.com/AppsGanin/rospanel/commit/638c4fa09e30c304422c70128f5a52c1e633f65f))
+* **users:** filter by several statuses, tags and groups, and sort by a column ([37938d9](https://github.com/AppsGanin/rospanel/commit/37938d97412044dd6715440b765569427c13dcc6))
+
+
+### Bug Fixes
+
+* **users:** the address table names the platform and keeps the User-Agent ([bbe5753](https://github.com/AppsGanin/rospanel/commit/bbe57537bbfbf18081fd244362a888c374abd397))
+
+## [5.19.1](https://github.com/AppsGanin/rospanel/compare/v5.19.0...v5.19.1) (2026-11-20)
+
+
+### Bug Fixes
+
+* **deps:** bump amneziawg-go to v3.1.20261116 ([7115b2b](https://github.com/AppsGanin/rospanel/commit/7115b2bb1eb1655852e3d68de1affefa2dc503e5))
+
+## [5.19.0](https://github.com/AppsGanin/rospanel/compare/v5.18.1...v5.19.0) (2026-11-20)
+
+
+### Features
+
+* **nodes:** operator notes on server cards ([fd169c0](https://github.com/AppsGanin/rospanel/commit/fd169c0b0753b8ec36305c7c367efb29bdd0162f))
+* **sub:** AmneziaWG 3.1 for Shadowrocket ([911b57b](https://github.com/AppsGanin/rospanel/commit/911b57b22faaef0dcbf1c8755fb1309d1729516f))
+
+
+### Bug Fixes
+
+* **ui:** keep the custom value field visible in a settings row ([e0f5672](https://github.com/AppsGanin/rospanel/commit/e0f56723c56d175e43e3626751907d7675366dea))
+
+## [5.18.1](https://github.com/AppsGanin/rospanel/compare/v5.18.0...v5.18.1) (2026-11-18)
+
+
+### Bug Fixes
+
+* **links:** UDP over TCP and TrustTunnel for Shadowrocket ([f89788c](https://github.com/AppsGanin/rospanel/commit/f89788cca376447c15c4baf6d9dbb43760b510da))
+* **security:** print the default first-run password as a literal ([2d9bea0](https://github.com/AppsGanin/rospanel/commit/2d9bea0fba3fc7e924823f97bdd55e767b31f331))
+
 ## [5.18.0](https://github.com/AppsGanin/rospanel/compare/v5.17.0...v5.18.0) (2026-11-18)
 
 
