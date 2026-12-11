@@ -242,3 +242,27 @@
 - Итог: `rospanel 5.20.1`, active; `startup: ready` через 1.6 с; **миграции молча — `max=0153_sub_client_ip.sql`**, новые таблицы `sub_clients` и `user_lane_daily` созданы, колонка `nodes.note` есть; Xray поднят панелью (`/var/lib/rospanel/bin/xray run -c …/xray/config.json`); :80/:443/:8080 слушают, `subproxy` active на :8444; публично `amn.amanesia.vip/` = 200 и `/status` = 200; в журнале ни error/fatal/panic.
 - **Живое подтверждение фикса §14:** в `xray/config.json` мастера инбаунды только `api` / `vless-in` / `xhttp-in` — **`hysteria-in` отсутствует** (`settings.hysteria_enabled=0`), UDP 443 не слушается.
 - **Ноды НЕ обновлялись** (нет команды и нет root-доступов к ним): живых 4 — id 4 🇦🇱 Албания `isburabora.ru`, id 5 🇪🇸 Испания `tonari-no-totoro.ru`, id 21 🇮🇹 Италия `kadudu.ru` (`enabled=0`), id 29 Финляндия `animcloud.ru`; все на **5.18.1 / Xray 26.11.9**, `xray_running=1`, `serves_xhttp=1`, `serves_trusttunnel=1`. Tombstoned: 23 Беларусь, 27 Эстония, 28 Нидерланды. Steady-state автообновления не тронут: `auto_update_cron=''`, `auto_update_nodes=0`. Конвергенция на 5.20.1 — отдельная команда (учесть: MTU 1280 и новая форма AWG-ссылки для Shadowrocket → переподключение клиентов; `nodeagent/userlanes.go` начнёт считать минуты по лейнам только после апдейта нод).
+
+## 16. Go-тулчейн поднят до 1.27.5 (11.12.2026, коммит `53ddd73`) — **ПЕРЕНОСИТЬ ПРИ MERGE**
+
+### Причина
+На прогоне релиза 5.20.1 впервые покраснел шаг `govulncheck` в `ci.yml` (на 5.18.1 был зелёный). Это **не регрессия merge v5.20.0**, а ровно тот случай, ради которого шаг и написан (его комментарий в `ci.yml`: «guard, чтобы тулчейн молча не протухал»): Go линкует stdlib статически, поэтому CVE в `net/http` или `html/template` закрываются не правкой нашего кода, а сборкой более новым Go. Версия тулчейна задана строкой `go` в `go.mod`, и `setup-go` ставит именно её (`go-version-file: go.mod`) — значит все релизы линии форка до сегодня собирались stdlib'ом 1.26.11, по которому уже были опубликованы адвизори. У upstream CI оставался зелёным только потому, что не перезапускался с их push v5.20.0.
+
+### Правки (`go.mod` + `go.sum`, больше ничего)
+- `go 1.26.11` → **`go 1.27.5`** — последний патч ветки 1.27 на сегодня; закрывает все `Fixed in`, которые назвал скан (1.27.2…1.27.5). Тег `toolchain` не использован намеренно: `setup-go` читает `go`-строку.
+- `golang.org/x/net v0.63.0` → `v0.64.0` (GO-2026-7051, GO-2026-7052); он тянет за собой `golang.org/x/crypto v0.59.0` → `v0.60.0` — версии в x/ версионируются парами.
+- `github.com/go-jose/go-jose/v4 v4.1.4` → `v4.1.5` (GO-2026-6812, GO-2026-6813) — indirect, приходит через lego/ACME.
+- 22 находки скана были почти целиком stdlib: `net/http`, `net/http/internal/http2`, `html/template`, `crypto/tls`, `crypto/x509`, `encoding/json`, `mime/multipart` — то есть ровно те пакеты, на которых держится приём HTTP и рендер страницы подписки.
+
+### Что осталось незакрытым
+`GO-2026-6810` в `go-jose v4.1.5` — релиза с фиксом ещё нет, и вызова из этого кода у скана нет, поэтому `govulncheck` возвращает 0 и CI зелёный. Перепроверять после каждого апдейта lego.
+
+### Важно про прод
+Bump чинит **будущие сборки и CI**. Бинарь 5.20.1, который сейчас на мастере, собран ещё старым stdlib — чтобы пропатченный Go поехал в прод, нужен отдельный релиз (5.20.2) и деплой. `subproxy/go.mod` (`go 1.27.0`) тулчейн не пинит, там GOTOOLCHAIN берёт локальный, отдельного bump не требует.
+
+### Гейты 11.12.2026 на 1.27.5
+`GOOS=linux go vet ./...` = 0; гейт-пакеты `go test` зелёные (тот же ложный `TestThemeDataReference`); `decoycheck` 271/0; `CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" ./cmd/rospanel/` = 0, 48 287 904 Б, `go version -m` → **go1.27.5**, маркеры tonari=33/repo=2/tt=2; повторный `govulncheck` → «Your code is affected by 0 vulnerabilities» (exit 0). Сводки: `_work\pre5200\govulncheck.txt` (до) и `govulncheck-after.txt` (после).
+
+### Чек-лист merge (§8)
+- [ ] `go.mod` — строка `go` не должна откатиться ниже 1.27.5 при merge upstream (upstream сам её поднимал 1.26.10→1.26.11 ради GO-2026-6859, обычно не откатывает, но сверять).
+- [ ] `golang.org/x/net` ≥ v0.64.0, `go-jose/v4` ≥ v4.1.5.
